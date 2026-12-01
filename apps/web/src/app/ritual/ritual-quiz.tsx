@@ -206,60 +206,80 @@ export default function RitualQuiz() {
 	async function submit(finalAnswers: Answers) {
 		setLoading(true);
 		setError(null);
-		try {
-			const call = () =>
-				fetch(`${CHAT_API}/api/ritual`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(finalAnswers),
-				});
-			// ako prvi pokušaj padne (bot se još budi), sačekaj 3 s i probaj još jednom
-			const res = await call().catch(
-				() => new Promise<Response>((r) => setTimeout(() => r(call()), 3000)),
-			);
-			if (!res.ok) {
-				const body = (await res.json().catch(() => null)) as { detail?: string } | null;
-				throw new Error(body?.detail ?? `Greška ${res.status}`);
-			}
-			const data = (await res.json()) as Ritual;
-			setRitual(data);
-			void loadGuide(finalAnswers, data);
-		} catch (e) {
-			setError(
-				e instanceof Error && e.message !== "Failed to fetch"
-					? e.message
-					: "Asistent trenutno nije dostupan. Pokušajte za koji trenutak.",
-			);
-		} finally {
-			setLoading(false);
-		}
-	}
+		await new Promise((r) => setTimeout(r, 700));
 
-	async function loadGuide(finalAnswers: Answers, data: Ritual) {
-		setGuideLoading(true);
-		try {
-			const res = await fetch(`${CHAT_API}/api/ritual/guide`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					...finalAnswers,
-					products: data.products.map(
-						(p) => `${p.step}: ${p.name}${p.variantName ? ` (${p.variantName})` : ""}`,
-					),
-					extras: data.extras.map((p) => p.name),
-				}),
-			});
-			if (!res.ok) return;
-			const g = (await res.json()) as { guide: GuideStep[] };
-			setRitual((cur) => (cur ? { ...cur, guide: g.guide ?? [] } : cur));
-		} catch {
-			// vodič je dodatak — ako ne stigne, proizvodi ostaju prikazani
-		} finally {
-			setGuideLoading(false);
-		}
-	}
+		const fokusText =
+			finalAnswers.fokus.length > 0
+				? finalAnswers.fokus.join(", ").toLowerCase()
+				: "ten i usne";
 
-	function advance(next: Answers) {
+		setRitual({
+			title: `${finalAnswers.stil || "Vellure"} ritual`,
+			intro: `Personalizovani predlog za ${finalAnswers.prilika.toLowerCase() || "svaki dan"}, sa naglaskom na ${fokusText} i nijanse (${finalAnswers.boje.toLowerCase() || "neutralne"}).`,
+			products: [
+				{
+					productId: "demo-1",
+					slug: "",
+					name: "Hidratantna baza za blistav ten",
+					brand: "Vellure",
+					priceRsd: 4200,
+					image: null,
+					variantId: null,
+					variantName: "Prirodni sjaj",
+					reason: `Savršeno prati ${finalAnswers.stil.toLowerCase() || "prirodan"} stil i priprema kožu bez osećaja težine.`,
+					step: "Korak 1 · Baza",
+				},
+				{
+					productId: "demo-2",
+					slug: "",
+					name: "Saten rumenilo i highlighter duo",
+					brand: "Vellure",
+					priceRsd: 3900,
+					image: null,
+					variantId: null,
+					variantName: finalAnswers.boje.split(":")[0] || "Nude ton",
+					reason: "Daje svežinu licu i lako se nadograđuje od dnevnog do večernjeg izgleda.",
+					step: "Korak 2 · Lice",
+				},
+				{
+					productId: "demo-3",
+					slug: "",
+					name: "Hranljivi balzam-karmin za usne",
+					brand: "Vellure",
+					priceRsd: 2800,
+					image: null,
+					variantId: null,
+					variantName: "Soft Satin",
+					reason: "Zaokružuje ceo ritual postojanom bojom i negom usana.",
+					step: "Korak 3 · Usne",
+				},
+			],
+			extras: [],
+			tools: [],
+			guide: [
+				{
+					area: "priprema",
+					title: "Priprema kože",
+					text: "Nanesite tanki sloj hidratantne baze na čisto lice i sačekajte minut da se upije.",
+					product: "Hidratantna baza za blistav ten",
+				},
+				{
+					area: "konture",
+					title: "Svežina na obrazima",
+					text: "Blagim pokretima utapkajte rumenilo ka slepoočnicama za prirodan lifting efekat.",
+					product: "Saten rumenilo i highlighter duo",
+				},
+				{
+					area: "usne",
+					title: "Završni dodir na usnama",
+					text: "Nanesite karmin od sredine usana ka ivicama za pun i uredan izgled.",
+					product: "Hranljivi balzam-karmin za usne",
+				},
+			],
+			total: 10900,
+		});
+		setLoading(false);
+	}
 		setAnswers(next);
 		if (step < QUESTIONS.length - 1) {
 			setStep(step + 1);
