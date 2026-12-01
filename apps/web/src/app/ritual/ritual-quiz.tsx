@@ -12,14 +12,12 @@ import {
 	Sparkles,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { addToCart } from "@/lib/cart";
 
 import FaceDiagram, { type FaceArea, faceAreaLabel } from "./face-diagram";
-
-const CHAT_API = process.env.NEXT_PUBLIC_CHAT_API_URL ?? "http://localhost:8000";
 
 type Answers = {
 	stil: string;
@@ -104,6 +102,13 @@ type RitualProduct = {
 	step: string;
 };
 
+type GuideStep = {
+	area: string;
+	title: string;
+	text: string;
+	product: string | null;
+};
+
 type Ritual = {
 	title: string;
 	intro: string;
@@ -112,13 +117,6 @@ type Ritual = {
 	tools: RitualProduct[];
 	guide: GuideStep[];
 	total: number;
-};
-
-type GuideStep = {
-	area: string;
-	title: string;
-	text: string;
-	product: string | null;
 };
 
 function formatRsd(price: number) {
@@ -153,7 +151,7 @@ function ProductRow({
 			style={{ animationDelay: `${index * 100}ms` }}
 		>
 			<Link
-				href={`/proizvod/${p.slug}`}
+				href={p.slug ? `/proizvod/${p.slug}` : "/prodavnica"}
 				className="size-24 shrink-0 overflow-hidden rounded-2xl bg-muted sm:size-32"
 			>
 				{p.image ? (
@@ -167,7 +165,10 @@ function ProductRow({
 			</Link>
 			<div className="flex min-w-0 flex-1 flex-col">
 				<p className="text-primary text-xs uppercase tracking-[0.15em]">{p.step}</p>
-				<Link href={`/proizvod/${p.slug}`} className="mt-1 font-serif text-lg leading-snug hover:underline">
+				<Link
+					href={p.slug ? `/proizvod/${p.slug}` : "/prodavnica"}
+					className="mt-1 font-serif text-lg leading-snug hover:underline"
+				>
 					{p.name}
 					{p.variantName ? <span className="text-muted-foreground"> · {p.variantName}</span> : null}
 				</Link>
@@ -192,13 +193,6 @@ export default function RitualQuiz() {
 	const [loading, setLoading] = useState(false);
 	const [ritual, setRitual] = useState<Ritual | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [guideLoading, setGuideLoading] = useState(false);
-
-	// Bot na besplatnom hostingu "zaspi" — probudi ga čim se otvori kviz,
-	// da bude spreman kad korisnik odgovori na pitanja.
-	useEffect(() => {
-		fetch(`${CHAT_API}/api/health`).catch(() => {});
-	}, []);
 
 	const q = QUESTIONS[step];
 	const progress = ritual ? 100 : Math.round((step / QUESTIONS.length) * 100);
@@ -280,6 +274,8 @@ export default function RitualQuiz() {
 		});
 		setLoading(false);
 	}
+
+	function advance(next: Answers) {
 		setAnswers(next);
 		if (step < QUESTIONS.length - 1) {
 			setStep(step + 1);
@@ -498,15 +494,6 @@ export default function RitualQuiz() {
 									<ProductRow key={`${p.productId}:${p.variantId ?? ""}`} p={p} index={i} onAdd={addOne} />
 								))}
 							</div>
-						</div>
-					)}
-
-					{/* vodič se učitava posle proizvoda */}
-					{guideLoading && ritual.guide.length === 0 && (
-						<div className="mt-16 flex flex-col items-center gap-3 rounded-3xl border border-dashed border-border py-10 text-center">
-							<Wand2 className="size-6 animate-pulse text-primary" />
-							<p className="font-serif text-xl">Pišemo vodič kroz ceo look…</p>
-							<p className="text-muted-foreground text-sm">Proizvode već možete dodati u korpu.</p>
 						</div>
 					)}
 
